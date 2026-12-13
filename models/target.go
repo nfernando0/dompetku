@@ -13,6 +13,7 @@ type Target struct {
 	ID            int64           `json:"id"`
 	UserID        int64           `json:"user_id"`
 	Name          string          `json:"name"`
+	Currency      string          `json:"currency" db:",default"`
 	TargetAmount  numeric.Decimal `json:"target_amount"`
 	CurrentAmount numeric.Decimal `json:"current_amount" db:",default"`
 	Deadline      *date.Date      `json:"deadline"`

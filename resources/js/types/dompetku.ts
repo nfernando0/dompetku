@@ -1,4 +1,14 @@
 export type ColorName = 'emerald' | 'blue' | 'amber' | 'violet' | 'rose' | 'pink' | 'slate';
+export type CurrencyCode = 'IDR' | 'JPY' | 'USD' | 'SGD' | 'EUR' | 'MYR';
+
+export const CURRENCY_OPTIONS: { value: CurrencyCode; label: string }[] = [
+    { value: 'IDR', label: 'IDR (Rupiah)' },
+    { value: 'JPY', label: 'JPY (Yen Jepang)' },
+    { value: 'USD', label: 'USD (Dolar AS)' },
+    { value: 'SGD', label: 'SGD (Dolar Singapura)' },
+    { value: 'EUR', label: 'EUR (Euro)' },
+    { value: 'MYR', label: 'MYR (Ringgit)' },
+];
 
 export interface User {
     id: number;
@@ -34,6 +44,9 @@ export interface Expense {
     category_id: number | null;
     title: string;
     notes: string | null;
+    currency?: CurrencyCode;
+    original_amount?: string | null;
+    exchange_rate?: string;
     amount: string;
     spent_at: string;
     user?: User;
@@ -71,6 +84,24 @@ export function formatRupiah(value: string | number): string {
         maximumFractionDigits: hasFraction ? 2 : 0,
     }).format(abs);
     return `${sign}Rp ${formatted}`;
+}
+
+export function formatCurrency(value: string | number, currency = 'IDR'): string {
+    if (!currency || currency === 'IDR') {
+        return formatRupiah(value);
+    }
+    const num = typeof value === 'string' ? Number.parseFloat(value) : value;
+    if (Number.isNaN(num)) {
+        return `0 ${currency}`;
+    }
+    const sign = num < 0 ? '-' : '';
+    const abs = Math.abs(num);
+    const hasFraction = Math.abs(abs % 1) > 0.001;
+    const formatted = new Intl.NumberFormat('id-ID', {
+        minimumFractionDigits: hasFraction ? 2 : 0,
+        maximumFractionDigits: hasFraction ? 2 : 0,
+    }).format(abs);
+    return `${sign}${formatted} ${currency}`;
 }
 
 export function formatDateId(dateStr: string): string {

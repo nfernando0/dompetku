@@ -71,7 +71,7 @@ const MAIN_NAV: NavItem[] = [
     },
     {
         href: '/dashboard/budgets',
-        label: 'Budget Planner',
+        label: 'Perencana Anggaran',
         icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
                 <path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9" strokeLinecap="round" />

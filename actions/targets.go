@@ -29,7 +29,12 @@ func DepositToTarget(
 				return fmt.Errorf("loading wallet: %w", err)
 			}
 
-			wallet.Balance = wallet.Balance.Sub(amount)
+			idrAmount := amount
+			if freshTarget.Currency != "" && freshTarget.Currency != "IDR" {
+				idrAmount = amount.Mul(RateToIDR(ctx, freshTarget.Currency)).Round(2)
+			}
+
+			wallet.Balance = wallet.Balance.Sub(idrAmount)
 			if err := model.Save(ctx, &wallet); err != nil {
 				return fmt.Errorf("deducting wallet balance: %w", err)
 			}

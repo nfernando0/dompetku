@@ -29,6 +29,7 @@ type SaveExpense struct {
 	CategoryID *int64          `json:"category_id"`
 	Title      string          `json:"title"`
 	Notes      *string         `json:"notes"`
+	Currency   string          `json:"currency"`
 	Amount     numeric.Decimal `json:"amount"`
 	SpentAt    date.Date       `json:"spent_at"`
 }
@@ -38,6 +39,7 @@ func (f *SaveExpense) Rules() validation.Rules {
 		rule.Field(&f.WalletID, rule.Required),
 		rule.Field(&f.Title, rule.Required, rule.Max(255)),
 		rule.Field(&f.Notes, rule.Max(1000)),
+		rule.Field(&f.Currency, rule.In(actions.SupportedCurrencies...)),
 		rule.Field(&f.Amount, rule.Required, rule.Min(1)),
 		rule.Field(&f.SpentAt, rule.Required),
 	)
@@ -105,6 +107,7 @@ func Index(r *web.Request) *web.Response {
 		"categories":    categories,
 		"filters":       filters,
 		"filteredTotal": filteredTotal,
+		"rates":         actions.ExchangeRatesToIDR(r),
 		"today":         date.Today(r).String(),
 	})
 }
@@ -135,7 +138,7 @@ func Store(r *web.Request) *web.Response {
 		}
 	}
 
-	if _, err := actions.RecordExpense(r, user, wallet, form.CategoryID, form.Title, form.Notes, form.Amount, form.SpentAt); err != nil {
+	if _, err := actions.RecordExpenseWithCurrency(r, user, wallet, form.CategoryID, form.Title, form.Notes, form.Amount, form.Currency, form.SpentAt); err != nil {
 		return web.Fail(err)
 	}
 
@@ -177,7 +180,7 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
-	if err := actions.UpdateExpense(r, &expense, wallet, form.CategoryID, form.Title, form.Notes, form.Amount, form.SpentAt); err != nil {
+	if err := actions.UpdateExpenseWithCurrency(r, &expense, wallet, form.CategoryID, form.Title, form.Notes, form.Amount, form.Currency, form.SpentAt); err != nil {
 		return web.Fail(err)
 	}
 

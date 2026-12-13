@@ -13,6 +13,7 @@ import (
 	"app/handlers/categories"
 	"app/handlers/dashboard"
 	"app/handlers/expenseexports"
+	"app/handlers/expenseimports"
 	"app/handlers/expenses"
 	"app/handlers/incomes"
 	"app/handlers/recurringexpenses"
@@ -59,6 +60,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Put("/expenses/{expense}", expenses.Update).Name("expenses.update")
 			route.Delete("/expenses/{expense}", expenses.Destroy).Name("expenses.destroy")
 			route.Get("/expenses/export", expenseexports.Show).Name("expenses.export")
+			route.Post("/expenses/import", expenseimports.Store).Name("expenses.import")
 
 			route.Get("/incomes", incomes.Index).Name("incomes.index")
 			route.Post("/incomes", incomes.Store).Name("incomes.store")

@@ -11,11 +11,13 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
 type SaveTarget struct {
 	Name          string          `json:"name"`
+	Currency      string          `json:"currency"`
 	TargetAmount  numeric.Decimal `json:"target_amount"`
 	CurrentAmount numeric.Decimal `json:"current_amount"`
 	Deadline      *date.Date      `json:"deadline"`
@@ -25,6 +27,7 @@ type SaveTarget struct {
 func (f *SaveTarget) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(150)),
+		rule.Field(&f.Currency, rule.In(actions.SupportedCurrencies...)),
 		rule.Field(&f.TargetAmount, rule.Required, rule.Min(1)),
 		rule.Field(&f.CurrentAmount, rule.Min(0)),
 		rule.Field(&f.Color, rule.Required, rule.In("emerald", "blue", "amber", "violet", "rose", "pink", "slate")),
@@ -50,11 +53,16 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	rates := actions.ExchangeRatesToIDR(r)
 	var totalTargetAmount, totalSavedAmount numeric.Decimal
 	completedCount := 0
 	for _, t := range targets {
-		totalTargetAmount = totalTargetAmount.Add(t.TargetAmount)
-		totalSavedAmount = totalSavedAmount.Add(t.CurrentAmount)
+		rate := rates[t.Currency]
+		if rate.Sign() <= 0 {
+			rate = numeric.FromInt(1)
+		}
+		totalTargetAmount = totalTargetAmount.Add(t.TargetAmount.Mul(rate).Round(2))
+		totalSavedAmount = totalSavedAmount.Add(t.CurrentAmount.Mul(rate).Round(2))
 		if t.CurrentAmount.Cmp(t.TargetAmount) >= 0 {
 			completedCount++
 		}
@@ -63,6 +71,7 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Targets/Index", inertia.Props{
 		"targets":           targets,
 		"wallets":           wallets,
+		"rates":             rates,
 		"totalTargetAmount": totalTargetAmount,
 		"totalSavedAmount":  totalSavedAmount,
 		"completedCount":    completedCount,
@@ -75,9 +84,15 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	currency := form.Currency
+	if currency == "" {
+		currency = "IDR"
+	}
+
 	target := models.Target{
 		UserID:        models.CurrentUser(r).ID,
 		Name:          form.Name,
+		Currency:      currency,
 		TargetAmount:  form.TargetAmount,
 		CurrentAmount: form.CurrentAmount,
 		Deadline:      form.Deadline,
@@ -106,7 +121,13 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	currency := form.Currency
+	if currency == "" {
+		currency = "IDR"
+	}
+
 	target.Name = form.Name
+	target.Currency = currency
 	target.TargetAmount = form.TargetAmount
 	target.CurrentAmount = form.CurrentAmount
 	target.Deadline = form.Deadline

@@ -6,6 +6,8 @@ import AppLayout from '../../layouts/AppLayout';
 import {
     COLOR_OPTIONS,
     type ColorName,
+    CURRENCY_OPTIONS,
+    type CurrencyCode,
     formatDateId,
     formatRupiah,
     getColorClass,
@@ -15,6 +17,7 @@ import {
 interface TargetItem {
     id: number;
     name: string;
+    currency: CurrencyCode;
     target_amount: string;
     current_amount: string;
     deadline: string | null;
@@ -24,6 +27,7 @@ interface TargetItem {
 interface TargetsIndexProps {
     targets: TargetItem[];
     wallets: Wallet[];
+    rates?: Record<string, string>;
     totalTargetAmount: string;
     totalSavedAmount: string;
     completedCount: number;
@@ -32,6 +36,7 @@ interface TargetsIndexProps {
 export default function TargetsIndex({
     targets,
     wallets,
+    rates = {},
     totalTargetAmount,
     totalSavedAmount,
     completedCount,
@@ -43,6 +48,7 @@ export default function TargetsIndex({
 
     const createForm = useForm({
         name: '',
+        currency: 'IDR' as CurrencyCode,
         target_amount: '',
         current_amount: '0',
         deadline: '',
@@ -51,6 +57,7 @@ export default function TargetsIndex({
 
     const editForm = useForm({
         name: '',
+        currency: 'IDR' as CurrencyCode,
         target_amount: '',
         current_amount: '0',
         deadline: '',
@@ -77,6 +84,7 @@ export default function TargetsIndex({
         setEditingTarget(target);
         editForm.setData({
             name: target.name,
+            currency: target.currency ?? 'IDR',
             target_amount: target.target_amount,
             current_amount: target.current_amount,
             deadline: target.deadline ?? '',
@@ -195,17 +203,49 @@ export default function TargetsIndex({
                             </div>
 
                             <div>
-                                <label htmlFor="target-amount" className="block text-xs font-medium text-slate-700">
-                                    Nominal Target
+                                <label htmlFor="target-currency" className="block text-xs font-medium text-slate-700">
+                                    Mata Uang
                                 </label>
-                                <RupiahInput
-                                    id="target-amount"
-                                    required
-                                    value={createForm.data.target_amount}
-                                    onChange={(val) => createForm.setData('target_amount', val)}
-                                    placeholder="5.000.000"
-                                    className="mt-1"
-                                />
+                                <select
+                                    id="target-currency"
+                                    value={createForm.data.currency}
+                                    onChange={(e) => createForm.setData('currency', e.target.value as CurrencyCode)}
+                                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                >
+                                    {CURRENCY_OPTIONS.map((cur) => (
+                                        <option key={cur.value} value={cur.value}>
+                                            {cur.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label htmlFor="target-amount" className="block text-xs font-medium text-slate-700">
+                                    Nominal Target ({createForm.data.currency})
+                                </label>
+                                {createForm.data.currency === 'IDR' ? (
+                                    <RupiahInput
+                                        id="target-amount"
+                                        required
+                                        value={createForm.data.target_amount}
+                                        onChange={(val) => createForm.setData('target_amount', val)}
+                                        placeholder="5.000.000"
+                                        className="mt-1"
+                                    />
+                                ) : (
+                                    <input
+                                        id="target-amount"
+                                        type="number"
+                                        min="1"
+                                        step="any"
+                                        required
+                                        value={createForm.data.target_amount}
+                                        onChange={(e) => createForm.setData('target_amount', e.target.value)}
+                                        placeholder="50000"
+                                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                    />
+                                )}
                                 {createForm.errors.target_amount && (
                                     <p className="mt-1 text-xs text-rose-600">{createForm.errors.target_amount}</p>
                                 )}
@@ -335,19 +375,29 @@ export default function TargetsIndex({
                                         <div>
                                             <span className="text-slate-500">Terkumpul</span>
                                             <p className="mt-0.5 font-semibold text-emerald-700">
-                                                <Nominal value={target.current_amount} />
+                                                <Nominal value={target.current_amount} currency={target.currency} />
                                             </p>
                                         </div>
                                         <div>
                                             <span className="text-slate-500">Target</span>
                                             <p className="mt-0.5 font-semibold text-slate-900">
-                                                <Nominal value={target.target_amount} />
+                                                <Nominal value={target.target_amount} currency={target.currency} />
                                             </p>
+                                            {target.currency && target.currency !== 'IDR' && rates[target.currency] && (
+                                                <p className="text-[11px] text-slate-400">
+                                                    &approx;{' '}
+                                                    <Nominal
+                                                        value={
+                                                            targetNum * (Number.parseFloat(rates[target.currency]) || 1)
+                                                        }
+                                                    />
+                                                </p>
+                                            )}
                                         </div>
                                         <div className="text-right">
                                             <span className="text-slate-500">Kurang</span>
                                             <p className="mt-0.5 font-semibold text-slate-700">
-                                                <Nominal value={remainingNum} />
+                                                <Nominal value={remainingNum} currency={target.currency} />
                                             </p>
                                         </div>
                                     </div>
@@ -386,8 +436,9 @@ export default function TargetsIndex({
                         <form onSubmit={submitDeposit} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                             <h2 className="text-base font-semibold text-slate-900">Nabung ke {depositTarget.name}</h2>
                             <p className="mt-1 text-xs text-slate-500">
-                                Terkumpul saat ini: <Nominal value={depositTarget.current_amount} /> dari{' '}
-                                <Nominal value={depositTarget.target_amount} />
+                                Terkumpul saat ini:{' '}
+                                <Nominal value={depositTarget.current_amount} currency={depositTarget.currency} /> dari{' '}
+                                <Nominal value={depositTarget.target_amount} currency={depositTarget.currency} />
                             </p>
 
                             <div className="mt-4 space-y-3.5">
@@ -396,17 +447,48 @@ export default function TargetsIndex({
                                         htmlFor="deposit-amount"
                                         className="block text-xs font-medium text-slate-700"
                                     >
-                                        Jumlah Tabungan
+                                        Jumlah Tabungan ({depositTarget.currency ?? 'IDR'})
                                     </label>
-                                    <RupiahInput
-                                        id="deposit-amount"
-                                        required
-                                        autoFocus
-                                        value={depositForm.data.amount}
-                                        onChange={(val) => depositForm.setData('amount', val)}
-                                        placeholder="500.000"
-                                        className="mt-1"
-                                    />
+                                    {!depositTarget.currency || depositTarget.currency === 'IDR' ? (
+                                        <RupiahInput
+                                            id="deposit-amount"
+                                            required
+                                            autoFocus
+                                            value={depositForm.data.amount}
+                                            onChange={(val) => depositForm.setData('amount', val)}
+                                            placeholder="500.000"
+                                            className="mt-1"
+                                        />
+                                    ) : (
+                                        <input
+                                            id="deposit-amount"
+                                            type="number"
+                                            min="1"
+                                            step="any"
+                                            required
+                                            autoFocus
+                                            value={depositForm.data.amount}
+                                            onChange={(e) => depositForm.setData('amount', e.target.value)}
+                                            placeholder="1000"
+                                            className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                        />
+                                    )}
+                                    {depositTarget.currency &&
+                                        depositTarget.currency !== 'IDR' &&
+                                        depositForm.data.amount &&
+                                        rates[depositTarget.currency] && (
+                                            <p className="mt-1 text-xs text-slate-500">
+                                                Konversi ke Rupiah: &approx;{' '}
+                                                <strong>
+                                                    <Nominal
+                                                        value={
+                                                            (Number.parseFloat(depositForm.data.amount) || 0) *
+                                                            (Number.parseFloat(rates[depositTarget.currency]) || 1)
+                                                        }
+                                                    />
+                                                </strong>
+                                            </p>
+                                        )}
                                     {depositForm.errors.amount && (
                                         <p className="mt-1 text-xs text-rose-600">{depositForm.errors.amount}</p>
                                     )}

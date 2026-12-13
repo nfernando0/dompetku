@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/numeric"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -254,6 +255,7 @@ func Show(r *web.Request) *web.Response {
 		"totalTargetCount":  len(targets),
 		"completedTargets":  completedTargets,
 		"totalTargetSaved":  totalTargetSaved,
+		"rates":             actions.ExchangeRatesToIDR(r),
 		"today":             today.String(),
 		"currentMonth":      today.Format("2006-01"),
 	})

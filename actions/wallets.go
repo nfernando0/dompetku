@@ -64,25 +64,54 @@ func RecordExpense(
 	amount numeric.Decimal,
 	spentAt date.Date,
 ) (models.Expense, error) {
+	return RecordExpenseWithCurrency(ctx, user, wallet, categoryID, title, notes, amount, "IDR", spentAt)
+}
+
+func RecordExpenseWithCurrency(
+	ctx context.Context,
+	user *models.User,
+	wallet *models.Wallet,
+	categoryID *int64,
+	title string,
+	notes *string,
+	inputAmount numeric.Decimal,
+	currency string,
+	spentAt date.Date,
+) (models.Expense, error) {
+	if currency == "" {
+		currency = "IDR"
+	}
+	rate := RateToIDR(ctx, currency)
+	idrAmount := inputAmount
+	var originalAmount *numeric.Decimal
+	if currency != "IDR" {
+		idrAmount = inputAmount.Mul(rate).Round(2)
+		orig := inputAmount
+		originalAmount = &orig
+	}
+
 	return db.TransactionValue(ctx, func(ctx context.Context) (models.Expense, error) {
 		freshWallet, err := model.Find[models.Wallet](ctx, wallet.ID)
 		if err != nil {
 			return models.Expense{}, fmt.Errorf("loading wallet: %w", err)
 		}
 
-		freshWallet.Balance = freshWallet.Balance.Sub(amount)
+		freshWallet.Balance = freshWallet.Balance.Sub(idrAmount)
 		if err := model.Save(ctx, &freshWallet); err != nil {
 			return models.Expense{}, fmt.Errorf("updating wallet balance: %w", err)
 		}
 
 		expense := models.Expense{
-			UserID:     user.ID,
-			WalletID:   freshWallet.ID,
-			CategoryID: categoryID,
-			Title:      title,
-			Notes:      notes,
-			Amount:     amount,
-			SpentAt:    spentAt,
+			UserID:         user.ID,
+			WalletID:       freshWallet.ID,
+			CategoryID:     categoryID,
+			Title:          title,
+			Notes:          notes,
+			Currency:       currency,
+			OriginalAmount: originalAmount,
+			ExchangeRate:   rate,
+			Amount:         idrAmount,
+			SpentAt:        spentAt,
 		}
 		if err := model.Create(ctx, &expense); err != nil {
 			return models.Expense{}, fmt.Errorf("creating expense: %w", err)
@@ -102,6 +131,32 @@ func UpdateExpense(
 	amount numeric.Decimal,
 	spentAt date.Date,
 ) error {
+	return UpdateExpenseWithCurrency(ctx, expense, newWallet, categoryID, title, notes, amount, "IDR", spentAt)
+}
+
+func UpdateExpenseWithCurrency(
+	ctx context.Context,
+	expense *models.Expense,
+	newWallet *models.Wallet,
+	categoryID *int64,
+	title string,
+	notes *string,
+	inputAmount numeric.Decimal,
+	currency string,
+	spentAt date.Date,
+) error {
+	if currency == "" {
+		currency = "IDR"
+	}
+	rate := RateToIDR(ctx, currency)
+	idrAmount := inputAmount
+	var originalAmount *numeric.Decimal
+	if currency != "IDR" {
+		idrAmount = inputAmount.Mul(rate).Round(2)
+		orig := inputAmount
+		originalAmount = &orig
+	}
+
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		oldWallet, err := model.Find[models.Wallet](ctx, expense.WalletID)
 		if err != nil {
@@ -121,7 +176,7 @@ func UpdateExpense(
 			}
 		}
 
-		targetWallet.Balance = targetWallet.Balance.Sub(amount)
+		targetWallet.Balance = targetWallet.Balance.Sub(idrAmount)
 		if err := model.Save(ctx, &targetWallet); err != nil {
 			return fmt.Errorf("deducting target wallet: %w", err)
 		}
@@ -130,7 +185,10 @@ func UpdateExpense(
 		expense.CategoryID = categoryID
 		expense.Title = title
 		expense.Notes = notes
-		expense.Amount = amount
+		expense.Currency = currency
+		expense.OriginalAmount = originalAmount
+		expense.ExchangeRate = rate
+		expense.Amount = idrAmount
 		expense.SpentAt = spentAt
 
 		if err := model.Save(ctx, expense); err != nil {

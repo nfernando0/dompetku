@@ -1,6 +1,6 @@
 # Dompetku
 
-Aplikasi manajemen keuangan pribadi untuk mencatat pengeluaran, pemasukan, transfer antar dompet, anggaran bulanan (*budget planner*), dan target tabungan. Dibangun menggunakan **Laravel for Go** dengan **Inertia + React + TypeScript + Tailwind CSS**.
+Aplikasi manajemen keuangan pribadi untuk mencatat pengeluaran, pemasukan, transfer antar dompet, anggaran bulanan (*Perencana Anggaran*), dan target tabungan. Dibangun menggunakan **Laravel for Go** dengan **Inertia + React + TypeScript + Tailwind CSS**.
 
 ## Fitur Utama
 
@@ -8,7 +8,7 @@ Aplikasi manajemen keuangan pribadi untuk mencatat pengeluaran, pemasukan, trans
 - **Multi-Dompet & Top Up:** Kelola beberapa dompet sekaligus (tunai, rekening bank, e-wallet) dengan label warna dan fitur tambah saldo.
 - **Catatan Pengeluaran & Export CSV:** Catat, ubah, hapus pengeluaran dengan pemotongan/pengembalian saldo dompet otomatis, filter berdasarkan pencarian/dompet/kategori/bulan, serta export ke CSV.
 - **Pemasukan & Transfer Antar Dompet:** Catat sumber pemasukan dan pindahkan saldo antar dompet tanpa memengaruhi catatan pengeluaran.
-- **Budget Planner:** Atur batas anggaran bulanan per kategori lengkap dengan indikator status (*Aman*, *Hampir Habis*, *Melebihi Batas*).
+- **Perencana Anggaran:** Atur batas anggaran bulanan per kategori lengkap dengan indikator status (*Aman*, *Hampir Habis*, *Melebihi Batas*).
 - **Target Tabungan:** Buat target tabungan (misalnya liburan atau dana darurat) dan setor tabungan baik secara manual maupun langsung dari dompet.
 - **Tagihan Rutin:** Jadwalkan pengeluaran berulang (mingguan/bulanan) yang diproses otomatis saat jatuh tempo oleh scheduler.
 - **Privasi & Tema:** Sensor nominal (`Rp ****`) dengan tombol ikon mata serta tombol **Dark Mode**.
@@ -63,7 +63,7 @@ Aplikasi manajemen keuangan pribadi untuk mencatat pengeluaran, pemasukan, trans
 | Pemasukan | `/dashboard/incomes` |
 | Transfer Antar Dompet | `/dashboard/transfers` |
 | Tagihan Rutin | `/dashboard/recurring` |
-| Budget Planner | `/dashboard/budgets` |
+| Perencana Anggaran | `/dashboard/budgets` |
 | Target Tabungan | `/dashboard/targets` |
 | Dompet | `/dashboard/wallets` |
 | Kategori | `/dashboard/categories` |

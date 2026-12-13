@@ -5,6 +5,8 @@ import { RupiahInput } from '../../components/RupiahInput';
 import AppLayout from '../../layouts/AppLayout';
 import {
     type Category,
+    CURRENCY_OPTIONS,
+    type CurrencyCode,
     type Expense,
     formatDateId,
     formatRupiah,
@@ -25,6 +27,7 @@ interface ExpensesIndexProps {
     categories: Category[];
     filters: ExpenseFilters;
     filteredTotal: string;
+    rates?: Record<string, string>;
     today: string;
 }
 
@@ -34,10 +37,12 @@ export default function ExpensesIndex({
     categories,
     filters,
     filteredTotal,
+    rates = {},
     today,
 }: ExpensesIndexProps) {
     const { visible } = useNominalVisibility();
     const [showCreateModal, setShowCreateModal] = useState(false);
+    const [showImportModal, setShowImportModal] = useState(false);
     const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
 
     const [search, setSearch] = useState(filters.search ?? '');
@@ -50,6 +55,7 @@ export default function ExpensesIndex({
         category_id: categories[0]?.id ? String(categories[0].id) : '',
         title: '',
         notes: '',
+        currency: 'IDR' as CurrencyCode,
         amount: '',
         spent_at: today,
     });
@@ -61,6 +67,11 @@ export default function ExpensesIndex({
         notes: '',
         amount: '',
         spent_at: '',
+    });
+
+    const importForm = useForm<{ wallet_id: string; file: File | null }>({
+        wallet_id: wallets[0]?.id ? String(wallets[0].id) : '',
+        file: null,
     });
 
     function applyFilters(e: FormEvent) {
@@ -124,6 +135,18 @@ export default function ExpensesIndex({
         });
     }
 
+    function submitImport(e: FormEvent) {
+        e.preventDefault();
+        importForm.post('/dashboard/expenses/import', {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                importForm.setData({ ...importForm.data, file: null });
+                setShowImportModal(false);
+            },
+        });
+    }
+
     function handleDelete(expense: Expense) {
         if (
             window.confirm(
@@ -150,6 +173,14 @@ export default function ExpensesIndex({
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            disabled={wallets.length === 0}
+                            onClick={() => setShowImportModal(true)}
+                            className="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            Import CSV
+                        </button>
                         <a
                             href={`/dashboard/expenses/export?${new URLSearchParams(
                                 Object.entries({
@@ -274,9 +305,21 @@ export default function ExpensesIndex({
                                         </div>
 
                                         <div className="flex items-center gap-4">
-                                            <p className="text-base font-semibold text-rose-600">
-                                                <Nominal value={expense.amount} prefix="-" />
-                                            </p>
+                                            <div className="text-right">
+                                                <p className="text-base font-semibold text-rose-600">
+                                                    <Nominal value={expense.amount} prefix="-" />
+                                                </p>
+                                                {expense.currency &&
+                                                    expense.currency !== 'IDR' &&
+                                                    expense.original_amount && (
+                                                        <p className="text-[11px] text-slate-500">
+                                                            <Nominal
+                                                                value={expense.original_amount}
+                                                                currency={expense.currency}
+                                                            />
+                                                        </p>
+                                                    )}
+                                            </div>
                                             <div className="flex items-center gap-1">
                                                 <button
                                                     type="button"
@@ -298,6 +341,84 @@ export default function ExpensesIndex({
                                 );
                             })}
                         </div>
+                    </div>
+                )}
+
+                {showImportModal && (
+                    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4">
+                        <form onSubmit={submitImport} className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+                            <h2 className="text-base font-semibold text-slate-900">Import Pengeluaran dari CSV</h2>
+                            <p className="mt-1 text-xs text-slate-500">
+                                Unggah file CSV mutasi atau rekap transaksi. Saldo dompet terpilih otomatis terpotong.
+                            </p>
+
+                            <div className="mt-4 space-y-3.5">
+                                <div>
+                                    <label htmlFor="imp-wallet" className="block text-xs font-medium text-slate-700">
+                                        Dompet Tujuan
+                                    </label>
+                                    <select
+                                        id="imp-wallet"
+                                        value={importForm.data.wallet_id}
+                                        onChange={(e) => importForm.setData('wallet_id', e.target.value)}
+                                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                    >
+                                        {wallets.map((w) => (
+                                            <option key={w.id} value={String(w.id)}>
+                                                {w.name} ({visible ? formatRupiah(w.balance) : 'Rp ****'})
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {importForm.errors.wallet_id && (
+                                        <p className="mt-1 text-xs text-rose-600">{importForm.errors.wallet_id}</p>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label htmlFor="imp-file" className="block text-xs font-medium text-slate-700">
+                                        File CSV (maks. 2 MB)
+                                    </label>
+                                    <input
+                                        id="imp-file"
+                                        type="file"
+                                        accept=".csv,text/csv"
+                                        required
+                                        onChange={(e) => importForm.setData('file', e.target.files?.[0] ?? null)}
+                                        className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-slate-700"
+                                    />
+                                    {importForm.errors.file && (
+                                        <p className="mt-1 text-xs text-rose-600">{importForm.errors.file}</p>
+                                    )}
+                                </div>
+
+                                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                                    <p className="font-semibold text-slate-700">Format Header CSV yang Didukung:</p>
+                                    <code className="mt-1 block text-[11px] text-slate-700">
+                                        Tanggal,Judul,Kategori,Nominal,Catatan
+                                    </code>
+                                    <code className="mt-0.5 block text-[11px] text-slate-500">
+                                        2026-12-13,Makan Siang,Makanan &amp; Minuman,35000,Nasi padang
+                                    </code>
+                                </div>
+                            </div>
+
+                            <div className="mt-5 flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowImportModal(false)}
+                                    className="cursor-pointer rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={importForm.processing}
+                                    className="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                                >
+                                    {importForm.processing ? 'Mengimpor...' : 'Mulai Import'}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 )}
 
@@ -326,43 +447,90 @@ export default function ExpensesIndex({
                                     )}
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-3 gap-3">
                                     <div>
+                                        <label htmlFor="exp-cur" className="block text-xs font-medium text-slate-700">
+                                            Mata Uang
+                                        </label>
+                                        <select
+                                            id="exp-cur"
+                                            value={createForm.data.currency}
+                                            onChange={(e) =>
+                                                createForm.setData('currency', e.target.value as CurrencyCode)
+                                            }
+                                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                        >
+                                            {CURRENCY_OPTIONS.map((cur) => (
+                                                <option key={cur.value} value={cur.value}>
+                                                    {cur.value}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="col-span-2">
                                         <label
                                             htmlFor="exp-amount"
                                             className="block text-xs font-medium text-slate-700"
                                         >
-                                            Nominal (Rp)
+                                            Nominal ({createForm.data.currency})
                                         </label>
-                                        <RupiahInput
-                                            id="exp-amount"
-                                            required
-                                            value={createForm.data.amount}
-                                            onChange={(val) => createForm.setData('amount', val)}
-                                            placeholder="50.000"
-                                            className="mt-1"
-                                        />
+                                        {createForm.data.currency === 'IDR' ? (
+                                            <RupiahInput
+                                                id="exp-amount"
+                                                required
+                                                value={createForm.data.amount}
+                                                onChange={(val) => createForm.setData('amount', val)}
+                                                placeholder="50.000"
+                                                className="mt-1"
+                                            />
+                                        ) : (
+                                            <input
+                                                id="exp-amount"
+                                                type="number"
+                                                min="1"
+                                                step="any"
+                                                required
+                                                value={createForm.data.amount}
+                                                onChange={(e) => createForm.setData('amount', e.target.value)}
+                                                placeholder="1000"
+                                                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                            />
+                                        )}
+                                        {createForm.data.currency !== 'IDR' &&
+                                            createForm.data.amount &&
+                                            rates[createForm.data.currency] && (
+                                                <p className="mt-1 text-xs text-slate-500">
+                                                    &approx;{' '}
+                                                    <Nominal
+                                                        value={
+                                                            (Number.parseFloat(createForm.data.amount) || 0) *
+                                                            (Number.parseFloat(rates[createForm.data.currency]) || 1)
+                                                        }
+                                                    />
+                                                </p>
+                                            )}
                                         {createForm.errors.amount && (
                                             <p className="mt-1 text-xs text-rose-600">{createForm.errors.amount}</p>
                                         )}
                                     </div>
+                                </div>
 
-                                    <div>
-                                        <label htmlFor="exp-date" className="block text-xs font-medium text-slate-700">
-                                            Tanggal
-                                        </label>
-                                        <input
-                                            id="exp-date"
-                                            type="date"
-                                            required
-                                            value={createForm.data.spent_at}
-                                            onChange={(e) => createForm.setData('spent_at', e.target.value)}
-                                            className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
-                                        />
-                                        {createForm.errors.spent_at && (
-                                            <p className="mt-1 text-xs text-rose-600">{createForm.errors.spent_at}</p>
-                                        )}
-                                    </div>
+                                <div>
+                                    <label htmlFor="exp-date" className="block text-xs font-medium text-slate-700">
+                                        Tanggal
+                                    </label>
+                                    <input
+                                        id="exp-date"
+                                        type="date"
+                                        required
+                                        value={createForm.data.spent_at}
+                                        onChange={(e) => createForm.setData('spent_at', e.target.value)}
+                                        className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+                                    />
+                                    {createForm.errors.spent_at && (
+                                        <p className="mt-1 text-xs text-rose-600">{createForm.errors.spent_at}</p>
+                                    )}
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-3">

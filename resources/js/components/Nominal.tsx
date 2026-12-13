@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
-import { formatRupiah } from '../types/dompetku';
+import { formatCurrency } from '../types/dompetku';
 
 interface NominalVisibilityContextValue {
     visible: boolean;
@@ -107,14 +107,17 @@ export function NominalToggleButton({ className = '' }: { className?: string }) 
 export function Nominal({
     value,
     prefix = '',
+    currency = 'IDR',
     withToggle = false,
 }: {
     value: string | number;
     prefix?: string;
+    currency?: string;
     withToggle?: boolean;
 }) {
     const { visible } = useNominalVisibility();
-    const display = visible ? `${prefix}${formatRupiah(value)}` : `${prefix}Rp ******`;
+    const masked = currency === 'IDR' ? `${prefix}Rp ****` : `${prefix}**** ${currency}`;
+    const display = visible ? `${prefix}${formatCurrency(value, currency)}` : masked;
 
     if (!withToggle) {
         return <span>{display}</span>;
