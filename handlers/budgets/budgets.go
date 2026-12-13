@@ -43,13 +43,14 @@ func (f *UpdateBudget) Rules() validation.Rules {
 }
 
 type BudgetItem struct {
-	ID         int64            `json:"id"`
-	CategoryID int64            `json:"category_id"`
-	Month      string           `json:"month"`
-	Amount     numeric.Decimal  `json:"amount"`
-	Spent      numeric.Decimal  `json:"spent"`
-	Remaining  numeric.Decimal  `json:"remaining"`
-	Category   *models.Category `json:"category,omitzero"`
+	ID             int64            `json:"id"`
+	CategoryID     int64            `json:"category_id"`
+	Month          string           `json:"month"`
+	Amount         numeric.Decimal  `json:"amount"`
+	Spent          numeric.Decimal  `json:"spent"`
+	Remaining      numeric.Decimal  `json:"remaining"`
+	DailyAllowance numeric.Decimal  `json:"daily_allowance"`
+	Category       *models.Category `json:"category,omitzero"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -60,7 +61,9 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	selectedMonth := date.Today(r).Format("2006-01")
+	today := date.Today(r)
+	currentMonth := today.Format("2006-01")
+	selectedMonth := currentMonth
 	monthStart, _ := date.Parse(selectedMonth + "-01")
 	if filters.Month != "" {
 		if parsed, err := date.Parse(filters.Month + "-01"); err == nil {
@@ -69,6 +72,14 @@ func Index(r *web.Request) *web.Response {
 		}
 	}
 	monthEnd := monthStart.AddMonths(1).AddDays(-1)
+
+	remainingDays := monthEnd.Day
+	if selectedMonth == currentMonth {
+		remainingDays = monthEnd.Day - today.Day + 1
+	}
+	if remainingDays < 1 {
+		remainingDays = 1
+	}
 
 	budgets, err := model.Query[models.Budget]().
 		WhereEq("user_id", user.ID).
@@ -108,28 +119,42 @@ func Index(r *web.Request) *web.Response {
 	for _, b := range budgets {
 		spent := spentByCategory[b.CategoryID]
 		remaining := b.Amount.Sub(spent)
+		dailyPool := remaining
+		if dailyPool.Sign() < 0 {
+			dailyPool = numeric.Decimal{}
+		}
+		dailyAllowance := dailyPool.Div(numeric.FromInt(int64(remainingDays)), 0)
+
 		items = append(items, BudgetItem{
-			ID:         b.ID,
-			CategoryID: b.CategoryID,
-			Month:      b.Month,
-			Amount:     b.Amount,
-			Spent:      spent,
-			Remaining:  remaining,
-			Category:   b.Category,
+			ID:             b.ID,
+			CategoryID:     b.CategoryID,
+			Month:          b.Month,
+			Amount:         b.Amount,
+			Spent:          spent,
+			Remaining:      remaining,
+			DailyAllowance: dailyAllowance,
+			Category:       b.Category,
 		})
 		totalBudget = totalBudget.Add(b.Amount)
 		totalSpent = totalSpent.Add(spent)
 	}
 
 	totalRemaining := totalBudget.Sub(totalSpent)
+	overallDailyPool := totalRemaining
+	if overallDailyPool.Sign() < 0 {
+		overallDailyPool = numeric.Decimal{}
+	}
+	overallDailyAllowance := overallDailyPool.Div(numeric.FromInt(int64(remainingDays)), 0)
 
 	return inertia.Render("Budgets/Index", inertia.Props{
-		"budgets":        items,
-		"categories":     categories,
-		"selectedMonth":  selectedMonth,
-		"totalBudget":    totalBudget,
-		"totalSpent":     totalSpent,
-		"totalRemaining": totalRemaining,
+		"budgets":               items,
+		"categories":            categories,
+		"selectedMonth":         selectedMonth,
+		"remainingDays":         remainingDays,
+		"overallDailyAllowance": overallDailyAllowance,
+		"totalBudget":           totalBudget,
+		"totalSpent":            totalSpent,
+		"totalRemaining":        totalRemaining,
 	})
 }
 

@@ -38,6 +38,16 @@ interface BudgetAlert {
     is_over: boolean;
 }
 
+interface DailyAnalysis {
+    daily_allowance: string;
+    daily_actual_average: string;
+    today_spent: string;
+    remaining_days: number;
+    days_elapsed: number;
+    based_on: 'budget' | 'balance';
+    is_over_daily_pace: boolean;
+}
+
 interface DashboardProps {
     wallets: Wallet[];
     categories: Category[];
@@ -49,6 +59,7 @@ interface DashboardProps {
     categoryBreakdown: CategorySummary[];
     monthlyTrend?: MonthlyTrendPoint[];
     budgetAlerts?: BudgetAlert[];
+    dailyAnalysis?: DailyAnalysis;
     totalBudget?: string;
     budgetedSpent?: string;
     budgetCount?: number;
@@ -71,6 +82,7 @@ export default function Dashboard({
     categoryBreakdown,
     monthlyTrend = [],
     budgetAlerts = [],
+    dailyAnalysis,
     totalBudget = '0',
     budgetedSpent = '0',
     budgetCount = 0,
@@ -251,6 +263,65 @@ export default function Dashboard({
                         </p>
                     </Link>
                 </div>
+
+                {dailyAnalysis && (
+                    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <div>
+                                <h2 className="text-sm font-semibold text-slate-900">Analisa Pengeluaran Harian</h2>
+                                <p className="mt-0.5 text-xs text-slate-500">
+                                    Dihitung dari{' '}
+                                    {dailyAnalysis.based_on === 'budget'
+                                        ? 'sisa Budget Planner bulan ini'
+                                        : 'total saldo dompet Anda'}{' '}
+                                    untuk <strong>{dailyAnalysis.remaining_days} hari</strong> tersisa bulan ini.
+                                </p>
+                            </div>
+                            <span
+                                className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                                    dailyAnalysis.is_over_daily_pace
+                                        ? 'bg-rose-50 text-rose-700'
+                                        : 'bg-emerald-50 text-emerald-700'
+                                }`}
+                            >
+                                {dailyAnalysis.is_over_daily_pace
+                                    ? 'Hari ini melebihi batas harian'
+                                    : 'Masih dalam batas aman'}
+                            </span>
+                        </div>
+
+                        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                            <div className="rounded-lg bg-slate-50 p-3.5">
+                                <p className="text-xs text-slate-500">Batas Aman / Hari</p>
+                                <p className="mt-1 text-xl font-semibold text-emerald-700">
+                                    <Nominal value={dailyAnalysis.daily_allowance} />
+                                    <span className="text-xs font-normal text-slate-500"> /hari</span>
+                                </p>
+                            </div>
+
+                            <div className="rounded-lg bg-slate-50 p-3.5">
+                                <p className="text-xs text-slate-500">Pengeluaran Hari Ini</p>
+                                <p
+                                    className={`mt-1 text-xl font-semibold ${
+                                        dailyAnalysis.is_over_daily_pace ? 'text-rose-600' : 'text-slate-900'
+                                    }`}
+                                >
+                                    <Nominal value={dailyAnalysis.today_spent} />
+                                </p>
+                            </div>
+
+                            <div className="rounded-lg bg-slate-50 p-3.5">
+                                <p className="text-xs text-slate-500">
+                                    Rata-rata Aktual ({dailyAnalysis.days_elapsed} hari)
+                                </p>
+                                <p className="mt-1 text-xl font-semibold text-slate-900">
+                                    <Nominal value={dailyAnalysis.daily_actual_average} />
+                                    <span className="text-xs font-normal text-slate-500"> /hari</span>
+                                </p>
+                            </div>
+                        </div>
+                    </section>
+                )}
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     <div className="space-y-6 lg:col-span-2">

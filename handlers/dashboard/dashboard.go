@@ -38,6 +38,16 @@ type BudgetAlert struct {
 	IsOver       bool            `json:"is_over"`
 }
 
+type DailyAnalysis struct {
+	DailyAllowance     numeric.Decimal `json:"daily_allowance"`
+	DailyActualAverage numeric.Decimal `json:"daily_actual_average"`
+	TodaySpent         numeric.Decimal `json:"today_spent"`
+	RemainingDays      int             `json:"remaining_days"`
+	DaysElapsed        int             `json:"days_elapsed"`
+	BasedOn            string          `json:"based_on"`
+	IsOverDailyPace    bool            `json:"is_over_daily_pace"`
+}
+
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 
@@ -120,10 +130,13 @@ func Show(r *web.Request) *web.Response {
 		totalBalance = totalBalance.Add(w.Balance)
 	}
 
-	var monthlySpent numeric.Decimal
+	var monthlySpent, todaySpent numeric.Decimal
 	byCategory := make(map[int64]*CategorySummary)
 	for _, exp := range monthlyExpenses {
 		monthlySpent = monthlySpent.Add(exp.Amount)
+		if exp.SpentAt == today {
+			todaySpent = todaySpent.Add(exp.Amount)
+		}
 
 		var catID int64
 		catName := "Tanpa Kategori"
@@ -223,6 +236,39 @@ func Show(r *web.Request) *web.Response {
 		monthlyTrend = append(monthlyTrend, *trendMap[key])
 	}
 
+	remainingDays := monthEnd.Day - today.Day + 1
+	if remainingDays < 1 {
+		remainingDays = 1
+	}
+	daysElapsed := today.Day
+	if daysElapsed < 1 {
+		daysElapsed = 1
+	}
+
+	basedOn := "balance"
+	allowancePool := totalBalance
+	if totalBudget.Sign() > 0 {
+		basedOn = "budget"
+		allowancePool = totalBudget.Sub(budgetedSpent)
+	}
+	if allowancePool.Sign() < 0 {
+		allowancePool = numeric.Decimal{}
+	}
+
+	dailyAllowance := allowancePool.Div(numeric.FromInt(int64(remainingDays)), 0)
+	dailyActualAverage := monthlySpent.Div(numeric.FromInt(int64(daysElapsed)), 0)
+	isOverDailyPace := dailyAllowance.Sign() > 0 && todaySpent.Cmp(dailyAllowance) > 0
+
+	dailyAnalysis := DailyAnalysis{
+		DailyAllowance:     dailyAllowance,
+		DailyActualAverage: dailyActualAverage,
+		TodaySpent:         todaySpent,
+		RemainingDays:      remainingDays,
+		DaysElapsed:        daysElapsed,
+		BasedOn:            basedOn,
+		IsOverDailyPace:    isOverDailyPace,
+	}
+
 	var totalTargetSaved numeric.Decimal
 	completedTargets := 0
 	for _, t := range targets {
@@ -248,6 +294,7 @@ func Show(r *web.Request) *web.Response {
 		"categoryBreakdown": categoryBreakdown,
 		"monthlyTrend":      monthlyTrend,
 		"budgetAlerts":      budgetAlerts,
+		"dailyAnalysis":     dailyAnalysis,
 		"totalBudget":       totalBudget,
 		"budgetedSpent":     budgetedSpent,
 		"budgetCount":       len(budgets),

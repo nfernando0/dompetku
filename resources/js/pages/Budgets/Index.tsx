@@ -12,6 +12,7 @@ interface BudgetItem {
     amount: string;
     spent: string;
     remaining: string;
+    daily_allowance?: string;
     category?: Category | null;
 }
 
@@ -19,6 +20,8 @@ interface BudgetsIndexProps {
     budgets: BudgetItem[];
     categories: Category[];
     selectedMonth: string;
+    remainingDays?: number;
+    overallDailyAllowance?: string;
     totalBudget: string;
     totalSpent: string;
     totalRemaining: string;
@@ -28,6 +31,8 @@ export default function BudgetsIndex({
     budgets,
     categories,
     selectedMonth,
+    remainingDays = 1,
+    overallDailyAllowance = '0',
     totalBudget,
     totalSpent,
     totalRemaining,
@@ -166,7 +171,10 @@ export default function BudgetsIndex({
                         >
                             <Nominal value={totalRemaining} />
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">Periode {selectedMonth}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                            Batas harian: <Nominal value={overallDailyAllowance} />
+                            /hari ({remainingDays} hari tersisa)
+                        </p>
                     </div>
                 </div>
 
@@ -329,21 +337,32 @@ export default function BudgetsIndex({
                                         </div>
                                     </div>
 
-                                    <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-3">
-                                        <button
-                                            type="button"
-                                            onClick={() => openEdit(budget)}
-                                            className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                                        >
-                                            Ubah Batas
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleDelete(budget)}
-                                            className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
-                                        >
-                                            Hapus
-                                        </button>
+                                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                                        {budget.daily_allowance !== undefined && (
+                                            <span className="text-xs text-slate-500">
+                                                Sisa harian:{' '}
+                                                <strong className="text-slate-800">
+                                                    <Nominal value={budget.daily_allowance} />
+                                                </strong>
+                                                /hari
+                                            </span>
+                                        )}
+                                        <div className="ml-auto flex gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => openEdit(budget)}
+                                                className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                            >
+                                                Ubah Batas
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDelete(budget)}
+                                                className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                                            >
+                                                Hapus
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             );
