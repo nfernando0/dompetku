@@ -1,34 +1,92 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Dompetku
 
-## About Laravel
+Aplikasi manajemen keuangan pribadi untuk mencatat pengeluaran, pemasukan, transfer antar dompet, anggaran bulanan (*budget planner*), dan target tabungan. Dibangun menggunakan **Laravel for Go** dengan **Inertia + React + TypeScript + Tailwind CSS**.
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+## Fitur Utama
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+- **Dashboard Ringkas:** Arus kas bulan ini (pemasukan vs pengeluaran), grafik tren 6 bulan, proporsi pengeluaran per kategori, peringatan budget otomatis, formulir catat pengeluaran cepat, dan ringkasan dompet & target.
+- **Multi-Dompet & Top Up:** Kelola beberapa dompet sekaligus (tunai, rekening bank, e-wallet) dengan label warna dan fitur tambah saldo.
+- **Catatan Pengeluaran & Export CSV:** Catat, ubah, hapus pengeluaran dengan pemotongan/pengembalian saldo dompet otomatis, filter berdasarkan pencarian/dompet/kategori/bulan, serta export ke CSV.
+- **Pemasukan & Transfer Antar Dompet:** Catat sumber pemasukan dan pindahkan saldo antar dompet tanpa memengaruhi catatan pengeluaran.
+- **Budget Planner:** Atur batas anggaran bulanan per kategori lengkap dengan indikator status (*Aman*, *Hampir Habis*, *Melebihi Batas*).
+- **Target Tabungan:** Buat target tabungan (misalnya liburan atau dana darurat) dan setor tabungan baik secara manual maupun langsung dari dompet.
+- **Tagihan Rutin:** Jadwalkan pengeluaran berulang (mingguan/bulanan) yang diproses otomatis saat jatuh tempo oleh scheduler.
+- **Privasi & Tema:** Sensor nominal (`Rp ****`) dengan tombol ikon mata serta tombol **Dark Mode**.
+- **Role Admin:** Panel `/dashboard/admin` khusus pengguna dengan role `admin` untuk memantau statistik global pengguna dan transaksi.
+- **Pengaturan Akun:** Ubah nama, email, dan kata sandi melalui `/dashboard/settings`.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Teknologi
 
-## Learning Laravel
+- **Backend:** Go (`go.laravel.com` v0.3.0), MySQL
+- **Frontend:** Inertia.js v3, React 19, TypeScript, Tailwind CSS v4, Vite Plus
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+## Prasyarat
 
-## Code of Conduct
+- Go 1.27+
+- Node.js 22+ & npm
+- MySQL / MariaDB
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Instalasi & Menjalankan Lokal
 
-## Security Vulnerabilities
+1. **Salin konfigurasi environment:**
+   ```sh
+   cp .env.example .env
+   ```
+   Sesuaikan `DATABASE_URL` pada `.env` (default: `mysql://root@127.0.0.1/dompetku`).
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+2. **Install dependensi frontend:**
+   ```sh
+   npm install
+   ```
 
-## License
+3. **Jalankan migrasi database (dan seeder opsional):**
+   ```sh
+   go run . migrate
+   # opsional: isi akun contoh (test@example.com & admin@example.com)
+   go run . db:seed
+   ```
 
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+4. **Jalankan server pengembangan:**
+   ```sh
+   npm run dev
+   ```
+   Buka `http://localhost:8000` di browser Anda.
+
+## Daftar Rute Utama
+
+| Halaman | Rute |
+| --- | --- |
+| Landing Page | `/` |
+| Masuk / Daftar | `/login`, `/register` |
+| Dashboard | `/dashboard` |
+| Pengeluaran & Export CSV | `/dashboard/expenses`, `/dashboard/expenses/export` |
+| Pemasukan | `/dashboard/incomes` |
+| Transfer Antar Dompet | `/dashboard/transfers` |
+| Tagihan Rutin | `/dashboard/recurring` |
+| Budget Planner | `/dashboard/budgets` |
+| Target Tabungan | `/dashboard/targets` |
+| Dompet | `/dashboard/wallets` |
+| Kategori | `/dashboard/categories` |
+| Pengaturan Akun | `/dashboard/settings` |
+| Dashboard Admin | `/dashboard/admin` |
+
+## Pengujian & Build
+
+```sh
+# Jalankan seluruh feature test Go
+go test ./...
+
+# Periksa kode Go
+go vet ./...
+
+# Typecheck & lint/format frontend
+npm run types:check
+npm run check
+
+# Build aset produksi
+npm run build
+```
+
+## Lisensi
+
+Proyek ini menggunakan lisensi [MIT](LICENSE.md).
