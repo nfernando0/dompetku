@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+node_modules
+public/build
+public/hot
+app
+app.exe
+bootstrap/ssr
+storage/logs/*
+storage/framework/*
+*.log
